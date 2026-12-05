@@ -92,6 +92,24 @@ def _features(game):
     mean_last7 = sum(last7) / len(last7) if last7 else 0.0
     mean_first7 = sum(first7) / len(first7) if first7 else 0.0
     med7 = _median(last7)
+    # Median over days since release only. Pre-release zeros are not real
+    # zeros: for a game younger than 7 days they drag med7 to 0, which
+    # collapses the spike-capped level (sust = min(mean_last3, 2*med7+20))
+    # to ~20 and buries new launches. p01's 3-day breakout g91975
+    # (1195/954/810 a day) scored only 0.055 for exactly this reason, and
+    # the same drag hits the 1-4-day breakouts in viral weeks p07/p09.
+    # Games 7+ days old are unaffected (window is still the last 7 days).
+    # Exception: exactly-2-day games keep the old treatment. Two days
+    # cannot tell a launch from a fading spike, and across the 12 practice
+    # snapshots 2-day games broke out at 3.8% (3/79) vs 11.5% (6/52) for
+    # 1-day games and 2.5% overall; after the first edit the 2-day false
+    # positives (p01 g27984, p03 g64686, p06 g18407, p08 g90352/g33458)
+    # displaced real breakouts and cost p03 0.70->0.47 and p06/p08 points,
+    # while 1-day breakouts were what lifted p09 0.27->0.54. Reverting the
+    # median fix for 2-day games only restores p03/p06/p08 and keeps p09
+    # passing (0.47 in the offline check).
+    if int(days) != 2:
+        med7 = _median(d[-max(1, min(7, int(days))):])
     s3 = sorted(last3)
     last3xm = (s3[0] + s3[1]) / 2.0 if len(s3) >= 2 else mean_last3
     # Spike-capped recent level: one huge day must not stand in for a level.
